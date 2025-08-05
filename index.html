@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Exotic Bets Blackjack</title>
+  <style>
+    body {
+      background: #0d0d0d;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #f1f1f1;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+
+    .table {
+      margin: 50px auto;
+      background: linear-gradient(to bottom right, #1a1a1a, #0d0d0d);
+      border: 3px solid #2a2a2a;
+      border-radius: 15px;
+      width: 700px;
+      padding: 30px;
+      box-shadow: 0 0 20px #00ffc8;
+    }
+
+    h1 {
+      font-size: 36px;
+      color: #00ffc8;
+      margin-bottom: 10px;
+    }
+
+    .balance {
+      font-size: 18px;
+      color: #aaaaaa;
+      margin-bottom: 25px;
+    }
+
+    .hand {
+      display: flex;
+      justify-content: center;
+      margin: 20px 0;
+    }
+
+    .card {
+      width: 60px;
+      height: 90px;
+      background: #fff;
+      color: #000;
+      font-weight: bold;
+      border: 2px solid #333;
+      border-radius: 8px;
+      margin: 0 6px;
+      line-height: 90px;
+      text-align: center;
+      font-size: 20px;
+    }
+
+    .buttons {
+      margin-top: 30px;
+    }
+
+    .buttons button {
+      font-size: 18px;
+      padding: 10px 20px;
+      margin: 0 10px;
+      background: #00ffc8;
+      color: #000;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .buttons button:hover {
+      background: #0ff;
+    }
+
+    .bet-slider {
+      margin-top: 25px;
+      color: #ccc;
+    }
+
+    input[type=range] {
+      width: 300px;
+    }
+  </style>
+</head>
+<body>
+  <div class="table">
+    <h1>Exotic Bets</h1>
+    <div class="balance">Balance: <span id="balance">2.00</span> ETH</div>
+
+    <div>
+      <strong>Dealer</strong>
+      <div class="hand" id="dealer-hand"></div>
+    </div>
+
+    <div>
+      <strong>You</strong>
+      <div class="hand" id="player-hand"></div>
+    </div>
+
+    <div class="bet-slider">
+      Bet Amount: <span id="betValue">0.10</span> ETH
+      <br><input id="betSlider" type="range" min="0.01" max="1" step="0.01" value="0.10"
+        oninput="document.getElementById('betValue').innerText = this.value">
+    </div>
+
+    <div class="buttons">
+      <button onclick="hit()">Hit</button>
+      <button onclick="stand()">Stand</button>
+      <button onclick="doubleDown()">Double</button>
+    </div>
+
+    <div id="result" style="margin-top: 20px; font-size: 18px; color: #00ffc8;"></div>
+  </div>
+
+  <script>
+    let deck = [], playerHand = [], dealerHand = [], balance = 2.0, bet = 0.10;
+    const suits = ['♠', '♣', '♥', '♦'];
+    const values = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+
+    function shuffleDeck() {
+      deck = [];
+      for (let suit of suits) {
+        for (let value of values) {
+          deck.push({ value, suit });
+        }
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+    }
+
+    function cardValue(card) {
+      if (['J','Q','K'].includes(card.value)) return 10;
+      if (card.value === 'A') return 11;
+      return parseInt(card.value);
+    }
+
+    function calculateHand(hand) {
+      let total = 0, aces = 0;
+      for (let card of hand) {
+        total += cardValue(card);
+        if (card.value === 'A') aces++;
+      }
+      while (total > 21 && aces) {
+        total -= 10;
+        aces--;
+      }
+      return total;
+    }
+
+    function drawCard(hand, containerId) {
+      const card = deck.pop();
+      hand.push(card);
+      const div = document.createElement("div");
+      div.className = "card";
+      div.innerText = `${card.value}${card.suit}`;
+      document.getElementById(containerId).appendChild(div);
+    }
+
+    function resetHands() {
+      document.getElementById("dealer-hand").innerHTML = "";
+      document.getElementById("player-hand").innerHTML = "";
+      document.getElementById("result").innerText = "";
+      playerHand = [];
+      dealerHand = [];
+    }
+
+    function startGame() {
+      bet = parseFloat(document.getElementById("betSlider").value);
+      if (balance < bet) {
+        alert("Not enough ETH!");
+        return;
+      }
+      resetHands();
+      shuffleDeck();
+      drawCard(playerHand, "player-hand");
+      drawCard(dealerHand, "dealer-hand");
+      drawCard(playerHand, "player-hand");
+      drawCard(dealerHand, "dealer-hand");
+    }
+
+    function hit() {
+      drawCard(playerHand, "player-hand");
+      const total = calculateHand(playerHand);
+      if (total > 21) {
+        endGame(false);
+      }
+    }
+
+    function stand() {
+      while (calculateHand(dealerHand) < 17) {
+        drawCard(dealerHand, "dealer-hand");
+      }
+      const playerTotal = calculateHand(playerHand);
+      const dealerTotal = calculateHand(dealerHand);
+      if (dealerTotal > 21 || playerTotal > dealerTotal) {
+        endGame(true);
+      } else if (playerTotal < dealerTotal) {
+        endGame(false);
+      } else {
+        endGame(null); // Push
+      }
+    }
+
+    function doubleDown() {
+      bet *= 2;
+      document.getElementById("betValue").innerText = bet.toFixed(2);
+      hit();
+      if (calculateHand(playerHand) <= 21) {
+        stand();
+      }
+    }
+
+    function endGame(win) {
+      if (win === true) {
+        balance += bet;
+        document.getElementById("result").innerText = `You win +${bet.toFixed(2)} ETH`;
+      } else if (win === false) {
+        balance -= bet;
+        document.getElementById("result").innerText = `You lose -${bet.toFixed(2)} ETH`;
+      } else {
+        document.getElementById("result").innerText = "Push";
+      }
+      document.getElementById("balance").innerText = balance.toFixed(2);
+    }
+
+    window.onload = startGame;
+  </script>
+</body>
+</html>
